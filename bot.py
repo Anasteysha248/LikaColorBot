@@ -691,155 +691,209 @@ async def generatetickets(
     )
 
 def create_ticket_image(grid, ticket_no, username):
-    width, height = 1200, 1600
+    width, height = 1600, 1200
 
-    image = Image.new("RGB", (width, height), "#eaf3fb")
+    image = Image.new("RGB", (width, height))
     draw = ImageDraw.Draw(image)
+
+    # Голубой бирюзовый градиент
+    top_color = (65, 183, 205)
+    bottom_color = (116, 211, 222)
+
+    for y in range(height):
+        ratio = y / height
+        color = tuple(
+            int(top_color[i] * (1 - ratio) + bottom_color[i] * ratio)
+            for i in range(3)
+        )
+        draw.line((0, y, width, y), fill=color)
 
     font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
     bold_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
     try:
-        title_font = ImageFont.truetype(bold_path, 76)
-        subtitle_font = ImageFont.truetype(font_path, 38)
-        number_font = ImageFont.truetype(bold_path, 54)
-        small_font = ImageFont.truetype(font_path, 30)
-        decor_font = ImageFont.truetype(bold_path, 42)
+        title_font = ImageFont.truetype(bold_path, 62)
+        subtitle_font = ImageFont.truetype(font_path, 34)
+        number_font = ImageFont.truetype(bold_path, 48)
+        ticket_font = ImageFont.truetype(bold_path, 38)
+        small_font = ImageFont.truetype(font_path, 28)
     except OSError:
         title_font = ImageFont.load_default()
         subtitle_font = ImageFont.load_default()
         number_font = ImageFont.load_default()
+        ticket_font = ImageFont.load_default()
         small_font = ImageFont.load_default()
-        decor_font = ImageFont.load_default()
 
-    # Цвета
-    navy = "#294e70"
-    blue = "#668eaf"
-    silver = "#c5d5e3"
-    gold = "#c6a45b"
-    pale_gold = "#f4e8c9"
+    navy = "#174f68"
+    white = "#ffffff"
+    silver = "#e7f4f5"
+    gold = "#f5c34b"
 
-    # Основной фон
+    # Внешняя и внутренняя рамки
     draw.rounded_rectangle(
-        (30, 30, 1170, 1570),
-        radius=55,
-        fill="#fbfdff",
-        outline=gold,
-        width=10
+        (25, 25, 1575, 1175),
+        radius=35,
+        outline=white,
+        width=9
     )
 
     draw.rounded_rectangle(
-        (55, 55, 1145, 1545),
-        radius=45,
-        outline=silver,
-        width=5
+        (48, 48, 1552, 1152),
+        radius=25,
+        outline="#bcecf0",
+        width=4
     )
 
-    # Декоративные углы
-    for x, y, direction in [
-        (100, 105, 1),
-        (1100, 105, -1),
-        (100, 1495, 1),
-        (1100, 1495, -1)
-    ]:
-        draw.line(
-            (x, y, x + 85 * direction, y),
-            fill=gold,
-            width=5
-        )
-        draw.line(
-            (x, y, x, y + 85),
-            fill=gold,
-            width=5
-        )
+    # Рисуем снежинки
+    def draw_snowflake(cx, cy, radius):
+        directions = [
+            (1, 0),
+            (-1, 0),
+            (0.5, 0.866),
+            (-0.5, 0.866),
+            (0.5, -0.866),
+            (-0.5, -0.866)
+        ]
 
-    # Звёзды и снежинки
-    decorations = [
-        (145, 245), (1055, 245),
-        (155, 520), (1045, 520),
-        (105, 1120), (1095, 1120),
-        (180, 1380), (1020, 1380)
-    ]
+        for dx, dy in directions:
+            end_x = cx + dx * radius
+            end_y = cy + dy * radius
 
-    for x, y in decorations:
-        draw.line((x - 22, y, x + 22, y), fill=silver, width=5)
-        draw.line((x, y - 22, x, y + 22), fill=silver, width=5)
-        draw.line((x - 15, y - 15, x + 15, y + 15), fill=gold, width=3)
-        draw.line((x - 15, y + 15, x + 15, y - 15), fill=gold, width=3)
-        draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=gold)
-
-    # Ёлочные веточки по бокам
-    for x, direction in [(100, 1), (1100, -1)]:
-        for y in range(650, 980, 45):
             draw.line(
-                (x, y, x + 45 * direction, y + 30),
-                fill="#789b91",
+                (cx + 3, cy + 3, end_x + 3, end_y + 3),
+                fill="#8b9295",
+                width=11
+            )
+
+            draw.line(
+                (cx, cy, end_x, end_y),
+                fill=silver,
                 width=7
             )
-            draw.ellipse(
-                (
-                    x + 25 * direction - 9,
-                    y + 20,
-                    x + 25 * direction + 9,
-                    y + 38
-                ),
-                fill="#b5cbbd"
-            )
+
+            branch_x = cx + dx * radius * 0.62
+            branch_y = cy + dy * radius * 0.62
+
+            branch = radius * 0.25
+
+            for side in (-1, 1):
+                bx = branch_x - dx * branch - dy * branch * side
+                by = branch_y - dy * branch + dx * branch * side
+
+                draw.line(
+                    (branch_x, branch_y, bx, by),
+                    fill=silver,
+                    width=6
+                )
+
+        draw.ellipse(
+            (cx - 9, cy - 9, cx + 9, cy + 9),
+            fill=gold
+        )
+
+    # Снежинки по краям
+    draw_snowflake(65, 65, 100)
+    draw_snowflake(1535, 65, 100)
+    draw_snowflake(65, 1135, 100)
+    draw_snowflake(1535, 1135, 100)
+    draw_snowflake(55, 600, 65)
+    draw_snowflake(1545, 600, 65)
+
+    # Золотые звёздочки
+    def draw_star(cx, cy, radius):
+        points = [
+            (0, -1), (0.22, -0.3),
+            (0.95, -0.3), (0.36, 0.12),
+            (0.59, 0.9), (0, 0.43),
+            (-0.59, 0.9), (-0.36, 0.12),
+            (-0.95, -0.3), (-0.22, -0.3)
+        ]
+
+        points = [
+            (cx + x * radius, cy + y * radius)
+            for x, y in points
+        ]
+
+        draw.polygon(
+            points,
+            fill=gold,
+            outline="#fff0a8"
+        )
+
+    draw_star(285, 120, 35)
+    draw_star(1315, 120, 35)
+    draw_star(270, 1070, 27)
+    draw_star(1330, 1070, 27)
+
+    # Золотые блестящие шарики
+    rng = random.Random(int(ticket_no))
+
+    for _ in range(55):
+        x = rng.randint(85, 1515)
+        y = rng.randint(75, 1125)
+
+        # Оставляем центральную область свободной
+        if 110 <= x <= 1490 and 430 <= y <= 870:
+            continue
+
+        size = rng.randint(4, 9)
+
+        draw.ellipse(
+            (x - size, y - size, x + size, y + size),
+            fill=gold,
+            outline="#fff1b5"
+        )
 
     # Заголовок
     draw.text(
-        (600, 165),
+        (800, 145),
         "ЗИМНЯЯ СКАЗКА",
         font=title_font,
+        fill=white,
+        anchor="mm",
+        stroke_width=2,
+        stroke_fill="#438fa2"
+    )
+
+    draw.text(
+        (800, 220),
+        "НОВОГОДНЕЕ ЛОТО",
+        font=subtitle_font,
         fill=navy,
         anchor="mm"
     )
 
-    draw.line((300, 225, 900, 225), fill=gold, width=4)
-
-    draw.text(
-        (600, 280),
-        "НОВОГОДНЕЕ ЛОТО",
-        font=subtitle_font,
-        fill=blue,
-        anchor="mm"
-    )
-
-    # Украшение над номером
-    draw.ellipse((555, 325, 645, 415), fill=pale_gold, outline=gold, width=4)
-    draw.ellipse((580, 350, 620, 390), fill="#dceaf5", outline=silver, width=3)
-
     # Номер билета
     draw.rounded_rectangle(
-        (270, 430, 930, 545),
-        radius=35,
-        fill="#e1edf7",
+        (510, 270, 1090, 355),
+        radius=30,
+        fill="#d9f4f5",
         outline=gold,
         width=5
     )
 
     draw.text(
-        (600, 487),
+        (800, 313),
         f"БИЛЕТ № {ticket_no}",
-        font=subtitle_font,
+        font=ticket_font,
         fill=navy,
         anchor="mm"
     )
 
     # Владелец
     draw.text(
-        (600, 585),
+        (800, 405),
         f"Владелец: {username}",
         font=small_font,
-        fill=blue,
+        fill=white,
         anchor="mm"
     )
 
-    # Таблица билета
-    left = 130
-    top = 650
-    cell_width = 104
-    cell_height = 130
+    # Таблица 3 × 9
+    left = 125
+    top = 465
+    cell_width = 150
+    cell_height = 125
 
     for row_index, row in enumerate(grid):
         for col_index, number in enumerate(row):
@@ -849,20 +903,20 @@ def create_ticket_image(grid, ticket_no, username):
             y2 = y1 + cell_height - 8
 
             if number is not None:
-                fill = "#e3eef8"
+                fill = "#e8fbfc"
                 text_color = navy
-                outline = "#9bbbd5"
+                outline = white
             else:
-                fill = "#f5f8fc"
-                text_color = silver
-                outline = "#dce6ef"
+                fill = "#b9e5e9"
+                text_color = "#75b5c0"
+                outline = "#d9f1f2"
 
             draw.rounded_rectangle(
                 (x1, y1, x2, y2),
-                radius=15,
+                radius=17,
                 fill=fill,
                 outline=outline,
-                width=3
+                width=4
             )
 
             if number is not None:
@@ -874,32 +928,25 @@ def create_ticket_image(grid, ticket_no, username):
                     anchor="mm"
                 )
 
-    # Нижняя праздничная часть
-    draw.line((250, 1085, 950, 1085), fill=gold, width=4)
+    # Нижняя надпись
+    draw.line(
+        (430, 920, 1170, 920),
+        fill=gold,
+        width=4
+    )
 
     draw.text(
-        (600, 1160),
+        (800, 990),
         "ПУСТЬ ПОВЕЗЁТ!",
         font=title_font,
-        fill=navy,
-        anchor="mm"
+        fill=white,
+        anchor="mm",
+        stroke_width=2,
+        stroke_fill="#438fa2"
     )
 
     draw.text(
-        (600, 1260),
-        "Счастья, удачи и волшебства!",
-        font=subtitle_font,
-        fill=blue,
-        anchor="mm"
-    )
-
-    # Праздничные ёлочные шарики
-    for x, color in [(390, "#b9d1e5"), (600, "#e8d7a8"), (810, "#b9d1e5")]:
-        draw.line((x, 1350, x, 1380), fill=gold, width=4)
-        draw.ellipse((x - 22, 1375, x + 22, 1419), fill=color, outline=gold, width=3)
-
-    draw.text(
-        (600, 1480),
+        (800, 1070),
         "С НОВЫМ ГОДОМ!",
         font=subtitle_font,
         fill=navy,
