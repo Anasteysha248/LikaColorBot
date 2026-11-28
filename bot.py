@@ -693,7 +693,7 @@ async def generatetickets(
 def create_ticket_image(grid, ticket_no, username):
     # Открываем готовый шаблон из папки с bot.py
     template_path = os.path.join(
-        os.path.dirname(os.path.abspath(file)),
+        os.path.dirname(os.path.abspath(__file__)),
         "ticket_template.png"
     )
 
