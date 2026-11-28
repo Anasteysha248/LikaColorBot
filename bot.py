@@ -956,29 +956,36 @@ async def publishtickets(
             ticket["ticket_no"],
             ticket["username"]
         )
-        # Публикуем билет в общем чате
+        # Публикуем изображение билета в общем чате
         while True:
             try:
-                await context.bot.send_message(
+                photo.seek(0)
+
+                await context.bot.send_photo(
                     chat_id=GROUP_CHAT_ID,
-                    text=f"<pre>{ticket_text}</pre>",
-                    parse_mode="HTML",
+                    photo=photo,
+                    caption=(
+                        f"🎫 Билет №{ticket['ticket_no']}\n"
+                        f"Владелец: {ticket['username']}"
+                    ),
                     **send_options
                 )
                 break
+
             except RetryAfter as error:
                 wait_time = (
                     error.retry_after.total_seconds()
                     if hasattr(error.retry_after, "total_seconds")
                     else float(error.retry_after)
                 )
+
                 print(
                     f"Telegram ограничил отправку билета "
                     f"№{ticket['ticket_no']}. "
                     f"Ждём {wait_time} секунд."
                 )
-                await asyncio.sleep(wait_time + 1)
 
+                await asyncio.sleep(wait_time + 1)
         with sqlite3.connect(DB_NAME) as conn:
             conn.execute(
                 """
