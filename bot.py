@@ -797,22 +797,173 @@ def create_ticket_image(grid, ticket_no, username):
     cell_width = 104
     cell_height = 130
 
+
+def create_ticket_image(grid, ticket_no, username):
+    width, height = 1200, 1600
+
+    image = Image.new("RGB", (width, height), "#eaf3fb")
+    draw = ImageDraw.Draw(image)
+
+    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    bold_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+    try:
+        title_font = ImageFont.truetype(bold_path, 76)
+        subtitle_font = ImageFont.truetype(font_path, 38)
+        number_font = ImageFont.truetype(bold_path, 54)
+        small_font = ImageFont.truetype(font_path, 30)
+        decor_font = ImageFont.truetype(bold_path, 42)
+    except OSError:
+        title_font = ImageFont.load_default()
+        subtitle_font = ImageFont.load_default()
+        number_font = ImageFont.load_default()
+        small_font = ImageFont.load_default()
+        decor_font = ImageFont.load_default()
+
+    # Цвета
+    navy = "#294e70"
+    blue = "#668eaf"
+    silver = "#c5d5e3"
+    gold = "#c6a45b"
+    pale_gold = "#f4e8c9"
+
+    # Основной фон
+    draw.rounded_rectangle(
+        (30, 30, 1170, 1570),
+        radius=55,
+        fill="#fbfdff",
+        outline=gold,
+        width=10
+    )
+
+    draw.rounded_rectangle(
+        (55, 55, 1145, 1545),
+        radius=45,
+        outline=silver,
+        width=5
+    )
+
+    # Декоративные углы
+    for x, y, direction in [
+        (100, 105, 1),
+        (1100, 105, -1),
+        (100, 1495, 1),
+        (1100, 1495, -1)
+    ]:
+        draw.line(
+            (x, y, x + 85 * direction, y),
+            fill=gold,
+            width=5
+        )
+        draw.line(
+            (x, y, x, y + 85),
+            fill=gold,
+            width=5
+        )
+
+    # Звёзды и снежинки
+    decorations = [
+        (145, 245), (1055, 245),
+        (155, 520), (1045, 520),
+        (105, 1120), (1095, 1120),
+        (180, 1380), (1020, 1380)
+    ]
+
+    for x, y in decorations:
+        draw.line((x - 22, y, x + 22, y), fill=silver, width=5)
+        draw.line((x, y - 22, x, y + 22), fill=silver, width=5)
+        draw.line((x - 15, y - 15, x + 15, y + 15), fill=gold, width=3)
+        draw.line((x - 15, y + 15, x + 15, y - 15), fill=gold, width=3)
+        draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=gold)
+
+    # Ёлочные веточки по бокам
+    for x, direction in [(100, 1), (1100, -1)]:
+        for y in range(650, 980, 45):
+            draw.line(
+                (x, y, x + 45 * direction, y + 30),
+                fill="#789b91",
+                width=7
+            )
+            draw.ellipse(
+                (
+                    x + 25 * direction - 9,
+                    y + 20,
+                    x + 25 * direction + 9,
+                    y + 38
+                ),
+                fill="#b5cbbd"
+            )
+
+    # Заголовок
+    draw.text(
+        (600, 165),
+        "ЗИМНЯЯ СКАЗКА",
+        font=title_font,
+        fill=navy,
+        anchor="mm"
+    )
+
+    draw.line((300, 225, 900, 225), fill=gold, width=4)
+
+    draw.text(
+        (600, 280),
+        "НОВОГОДНЕЕ ЛОТО",
+        font=subtitle_font,
+        fill=blue,
+        anchor="mm"
+    )
+
+    # Украшение над номером
+    draw.ellipse((555, 325, 645, 415), fill=pale_gold, outline=gold, width=4)
+    draw.ellipse((580, 350, 620, 390), fill="#dceaf5", outline=silver, width=3)
+
+    # Номер билета
+    draw.rounded_rectangle(
+        (270, 430, 930, 545),
+        radius=35,
+        fill="#e1edf7",
+        outline=gold,
+        width=5
+    )
+
+    draw.text(
+        (600, 487),
+        f"БИЛЕТ № {ticket_no}",
+        font=subtitle_font,
+        fill=navy,
+        anchor="mm"
+    )
+
+    # Владелец
+    draw.text(
+        (600, 585),
+        f"Владелец: {username}",
+        font=small_font,
+        fill=blue,
+        anchor="mm"
+    )
+
+    # Таблица билета
+    left = 130
+    top = 650
+    cell_width = 104
+    cell_height = 130
+
     for row_index, row in enumerate(grid):
         for col_index, number in enumerate(row):
-
             x1 = left + col_index * cell_width
             y1 = top + row_index * cell_height
             x2 = x1 + cell_width - 8
             y2 = y1 + cell_height - 8
 
             if number is not None:
-                fill = "#dcecf8"
-                text_color = "#244b70"
+                fill = "#e3eef8"
+                text_color = navy
                 outline = "#9bbbd5"
             else:
-                fill = "#f1f7fc"
-                text_color = "#c5d5e2"
-                outline = "#dce8f1"
+                fill = "#f5f8fc"
+                text_color = silver
+                outline = "#dce6ef"
 
             draw.rounded_rectangle(
                 (x1, y1, x2, y2),
@@ -824,42 +975,46 @@ def create_ticket_image(grid, ticket_no, username):
 
             if number is not None:
                 draw.text(
-                    (
-                        (x1 + x2) // 2,
-                        (y1 + y2) // 2
-                    ),
+                    ((x1 + x2) // 2, (y1 + y2) // 2),
                     str(number),
                     font=number_font,
                     fill=text_color,
                     anchor="mm"
                 )
 
-    # Нижняя надпись
+    # Нижняя праздничная часть
+    draw.line((250, 1085, 950, 1085), fill=gold, width=4)
+
     draw.text(
-        (600, 1115),
+        (600, 1160),
         "ПУСТЬ ПОВЕЗЁТ!",
         font=title_font,
-        fill="#315b83",
+        fill=navy,
         anchor="mm"
     )
 
     draw.text(
-        (600, 1220),
+        (600, 1260),
         "Счастья, удачи и волшебства!",
         font=subtitle_font,
-        fill="#7799b7",
+        fill=blue,
         anchor="mm"
     )
+
+    # Праздничные ёлочные шарики
+    for x, color in [(390, "#b9d1e5"), (600, "#e8d7a8"), (810, "#b9d1e5")]:
+        draw.line((x, 1350, x, 1380), fill=gold, width=4)
+        draw.ellipse((x - 22, 1375, x + 22, 1419), fill=color, outline=gold, width=3)
 
     draw.text(
-        (600, 1430),
-        "❄  С НОВЫМ ГОДОМ!  ❄",
+        (600, 1480),
+        "С НОВЫМ ГОДОМ!",
         font=subtitle_font,
-        fill="#587895",
+        fill=navy,
         anchor="mm"
     )
 
-    # Сохраняем изображение в памяти
+    # Сохраняем изображение
     photo = BytesIO()
     image.save(photo, format="PNG")
     photo.seek(0)
