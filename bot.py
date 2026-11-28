@@ -1014,11 +1014,17 @@ async def publishtickets(
             continue
 
         # Отправляем билет владельцу в личные сообщения
+                # Отправляем изображение билета владельцу в личные сообщения
         try:
-            await context.bot.send_message(
+            photo.seek(0)
+
+            await context.bot.send_photo(
                 chat_id=row[0],
-                text=f"<pre>{ticket_text}</pre>",
-                parse_mode="HTML"
+                photo=photo,
+                caption=(
+                    f"🎫 Билет №{ticket['ticket_no']}\n"
+                    f"Владелец: {ticket['username']}"
+                )
             )
             sent_private += 1
 
@@ -1048,7 +1054,6 @@ async def publishtickets(
         )
 
     await update.effective_message.reply_text(result)
-
 async def publish_draw_numbers(context, game_id, quantity):
     with sqlite3.connect(DB_NAME) as conn:
         conn.row_factory = sqlite3.Row
