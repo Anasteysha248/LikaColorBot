@@ -514,12 +514,14 @@ async def generatetickets(
 ):
     print("DEBUG: функция generatetickets запущена")
 
+    # Проверяем, что команду запускает ведущая
     if not is_admin(update):
         await update.effective_message.reply_text(
-            "⛔️ Генерировать билеты может только ведущая."
+            "⛔ Генерировать билеты может только ведущая."
         )
         return
 
+    # Проверяем активную игру
     game = current_game()
 
     if not game or game["status"] != "confirmed":
@@ -530,6 +532,8 @@ async def generatetickets(
         return
 
     game_id = game["id"]
+
+    # Получаем список участников и количество билетов
     participants = get_participants(game_id)
 
     if not participants:
@@ -538,7 +542,10 @@ async def generatetickets(
         )
         return
 
+    # Подключаемся к базе данных
     with sqlite3.connect(DB_NAME) as conn:
+
+        # Проверяем, не создавались ли уже билеты
         existing = conn.execute(
             "SELECT COUNT(*) FROM tickets WHERE game_id = ?",
             (game_id,)
@@ -547,49 +554,67 @@ async def generatetickets(
         if existing:
             await update.effective_message.reply_text(
                 f"Для игры №{game_id} билеты уже созданы: "
-                f"{existing} шт.\nПовторная генерация запрещена."
+                f"{existing} шт.\n"
+                "Повторная генерация запрещена."
             )
             return
 
-        ticket_no = 1
+        # Создаём общий список всех билетов
+        ticket_list = []
 
         for username, count in participants.items():
             for ticket_index in range(1, count + 1):
+
+                # Генерируем карточку билета
                 grid = generate_ticket()
 
-                conn.execute(
-                    """
-                    INSERT INTO tickets (
-                        game_id,
-                        ticket_no,
-                        username,
-                        ticket_index,
-                        grid_json
-                    )
-                    VALUES (?, ?, ?, ?, ?)
-                    """,
-                    (
-                        game_id,
-                        ticket_no,
-                        username,
-                        ticket_index,
-                        json.dumps(grid)
-                    )
+                # Добавляем билет в общий список
+                ticket_list.append(
+                    (username, ticket_index, grid)
                 )
 
-                ticket_no += 1
+        # Перемешиваем все билеты между участниками
+        random.shuffle(ticket_list)
 
-    total = ticket_no - 1
+        # Сохраняем перемешанные билеты в базу
+        ticket_no = 1
 
+        for username, ticket_index, grid in ticket_list:
+
+            conn.execute(
+                """
+                INSERT INTO tickets (
+                    game_id,
+                    ticket_no,
+                    username,
+                    ticket_index,
+                    grid_json
+                )
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    game_id,
+                    ticket_no,
+                    username,
+                    ticket_index,
+                    json.dumps(grid)
+                )
+            )
+
+            ticket_no += 1
+
+        total = ticket_no - 1
+
+    # Сообщаем об успешном создании билетов
     await update.effective_message.reply_text(
         f"🎱 БИЛЕТЫ СОЗДАНЫ!\n\n"
         f"Игра №{game_id}\n"
         f"Участников: {len(participants)}\n"
         f"Всего билетов: {total}\n\n"
-        f"Билеты сохранены в loto.db.\n"
+        f"Билеты перемешаны случайным образом "
+        f"и сохранены в loto.db.\n"
         f"Список участников не изменён."
     )
-
 async def publishtickets(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE
