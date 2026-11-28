@@ -691,269 +691,81 @@ async def generatetickets(
     )
 
 def create_ticket_image(grid, ticket_no, username):
-    width, height = 1600, 1200
+    # Открываем готовый шаблон из папки с bot.py
+    template_path = os.path.join(
+        os.path.dirname(os.path.abspath(file)),
+        "ticket_template.png"
+    )
 
-    image = Image.new("RGB", (width, height))
+    image = Image.open(template_path).convert("RGB")
     draw = ImageDraw.Draw(image)
 
-    # Голубой бирюзовый градиент
-    top_color = (65, 183, 205)
-    bottom_color = (116, 211, 222)
-
-    for y in range(height):
-        ratio = y / height
-        color = tuple(
-            int(top_color[i] * (1 - ratio) + bottom_color[i] * ratio)
-            for i in range(3)
-        )
-        draw.line((0, y, width, y), fill=color)
-
+    # Шрифты
     font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
     bold_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
     try:
-        title_font = ImageFont.truetype(bold_path, 62)
-        subtitle_font = ImageFont.truetype(font_path, 34)
-        number_font = ImageFont.truetype(bold_path, 48)
         ticket_font = ImageFont.truetype(bold_path, 38)
-        small_font = ImageFont.truetype(font_path, 28)
+        number_font = ImageFont.truetype(bold_path, 38)
+        owner_font = ImageFont.truetype(font_path, 25)
     except OSError:
-        title_font = ImageFont.load_default()
-        subtitle_font = ImageFont.load_default()
-        number_font = ImageFont.load_default()
         ticket_font = ImageFont.load_default()
-        small_font = ImageFont.load_default()
+        number_font = ImageFont.load_default()
+        owner_font = ImageFont.load_default()
 
-    navy = "#174f68"
-    white = "#ffffff"
-    silver = "#e7f4f5"
-    gold = "#f5c34b"
-
-    # Внешняя и внутренняя рамки
-    draw.rounded_rectangle(
-        (25, 25, 1575, 1175),
-        radius=35,
-        outline=white,
-        width=9
-    )
-
-    draw.rounded_rectangle(
-        (48, 48, 1552, 1152),
-        radius=25,
-        outline="#bcecf0",
-        width=4
-    )
-
-    # Рисуем снежинки
-    def draw_snowflake(cx, cy, radius):
-        directions = [
-            (1, 0),
-            (-1, 0),
-            (0.5, 0.866),
-            (-0.5, 0.866),
-            (0.5, -0.866),
-            (-0.5, -0.866)
-        ]
-
-        for dx, dy in directions:
-            end_x = cx + dx * radius
-            end_y = cy + dy * radius
-
-            draw.line(
-                (cx + 3, cy + 3, end_x + 3, end_y + 3),
-                fill="#8b9295",
-                width=11
-            )
-
-            draw.line(
-                (cx, cy, end_x, end_y),
-                fill=silver,
-                width=7
-            )
-
-            branch_x = cx + dx * radius * 0.62
-            branch_y = cy + dy * radius * 0.62
-
-            branch = radius * 0.25
-
-            for side in (-1, 1):
-                bx = branch_x - dx * branch - dy * branch * side
-                by = branch_y - dy * branch + dx * branch * side
-
-                draw.line(
-                    (branch_x, branch_y, bx, by),
-                    fill=silver,
-                    width=6
-                )
-
-        draw.ellipse(
-            (cx - 9, cy - 9, cx + 9, cy + 9),
-            fill=gold
-        )
-
-    # Снежинки по краям
-    draw_snowflake(65, 65, 100)
-    draw_snowflake(1535, 65, 100)
-    draw_snowflake(65, 1135, 100)
-    draw_snowflake(1535, 1135, 100)
-    draw_snowflake(55, 600, 65)
-    draw_snowflake(1545, 600, 65)
-
-    # Золотые звёздочки
-    def draw_star(cx, cy, radius):
-        points = [
-            (0, -1), (0.22, -0.3),
-            (0.95, -0.3), (0.36, 0.12),
-            (0.59, 0.9), (0, 0.43),
-            (-0.59, 0.9), (-0.36, 0.12),
-            (-0.95, -0.3), (-0.22, -0.3)
-        ]
-
-        points = [
-            (cx + x * radius, cy + y * radius)
-            for x, y in points
-        ]
-
-        draw.polygon(
-            points,
-            fill=gold,
-            outline="#fff0a8"
-        )
-
-    draw_star(285, 120, 35)
-    draw_star(1315, 120, 35)
-    draw_star(270, 1070, 27)
-    draw_star(1330, 1070, 27)
-
-    # Золотые блестящие шарики
-    rng = random.Random(int(ticket_no))
-
-    for _ in range(55):
-        x = rng.randint(85, 1515)
-        y = rng.randint(75, 1125)
-
-        # Оставляем центральную область свободной
-        if 110 <= x <= 1490 and 430 <= y <= 870:
-            continue
-
-        size = rng.randint(4, 9)
-
-        draw.ellipse(
-            (x - size, y - size, x + size, y + size),
-            fill=gold,
-            outline="#fff1b5"
-        )
-
-    # Заголовок
+    # Номер билета в золотой плашке
     draw.text(
-        (800, 145),
-        "ЗИМНЯЯ СКАЗКА",
-        font=title_font,
-        fill=white,
-        anchor="mm",
-        stroke_width=2,
-        stroke_fill="#438fa2"
-    )
-
-    draw.text(
-        (800, 220),
-        "НОВОГОДНЕЕ ЛОТО",
-        font=subtitle_font,
-        fill=navy,
-        anchor="mm"
-    )
-
-    # Номер билета
-    draw.rounded_rectangle(
-        (510, 270, 1090, 355),
-        radius=30,
-        fill="#d9f4f5",
-        outline=gold,
-        width=5
-    )
-
-    draw.text(
-        (800, 313),
-        f"БИЛЕТ № {ticket_no}",
+        (632, 246),
+        f"Билет № {ticket_no}",
         font=ticket_font,
-        fill=navy,
+        fill="#173653",
         anchor="mm"
     )
 
-    # Владелец
+    # Имя владельца между плашкой и таблицей
+    owner_text = f"Владелец: {username}"
+
+    # Уменьшаем шрифт, если ник длинный
+    while draw.textbbox(
+        (0, 0), owner_text, font=owner_font
+    )[2] > 850:
+        size = owner_font.size - 1
+        if size < 12:
+            break
+        owner_font = ImageFont.truetype(font_path, size)
+
     draw.text(
-        (800, 405),
-        f"Владелец: {username}",
-        font=small_font,
-        fill=white,
+        (632, 321),
+        owner_text,
+        font=owner_font,
+        fill="#173653",
         anchor="mm"
     )
 
-    # Таблица 3 × 9
-    left = 125
-    top = 465
-    cell_width = 150
-    cell_height = 125
+    # Заполняем таблицу 3 × 9
+    left = 153
+    top = 354
+    cell_width = 106
+    cell_height = 78
 
     for row_index, row in enumerate(grid):
         for col_index, number in enumerate(row):
-            x1 = left + col_index * cell_width
-            y1 = top + row_index * cell_height
-            x2 = x1 + cell_width - 8
-            y2 = y1 + cell_height - 8
 
-            if number is not None:
-                fill = "#e8fbfc"
-                text_color = navy
-                outline = white
-            else:
-                fill = "#b9e5e9"
-                text_color = "#75b5c0"
-                outline = "#d9f1f2"
+            if number is None:
+                continue
 
-            draw.rounded_rectangle(
-                (x1, y1, x2, y2),
-                radius=17,
-                fill=fill,
-                outline=outline,
-                width=4
+            x = left + col_index * cell_width + cell_width / 2
+            y = top + row_index * cell_height + cell_height / 2
+
+            draw.text(
+                (int(x), int(y)),
+                str(number),
+                font=number_font,
+                fill="#102f50",
+                anchor="mm"
             )
 
-            if number is not None:
-                draw.text(
-                    ((x1 + x2) // 2, (y1 + y2) // 2),
-                    str(number),
-                    font=number_font,
-                    fill=text_color,
-                    anchor="mm"
-                )
-
-    # Нижняя надпись
-    draw.line(
-        (430, 920, 1170, 920),
-        fill=gold,
-        width=4
-    )
-
-    draw.text(
-        (800, 990),
-        "ПУСТЬ ПОВЕЗЁТ!",
-        font=title_font,
-        fill=white,
-        anchor="mm",
-        stroke_width=2,
-        stroke_fill="#438fa2"
-    )
-
-    draw.text(
-        (800, 1070),
-        "С НОВЫМ ГОДОМ!",
-        font=subtitle_font,
-        fill=navy,
-        anchor="mm"
-    )
-
-    # Сохраняем изображение
+    # Сохраняем картинку в памяти
     photo = BytesIO()
     image.save(photo, format="PNG")
     photo.seek(0)
