@@ -951,6 +951,11 @@ async def publishtickets(
             + "\n".join(rows)
         )
 
+        photo = create_ticket_image(
+            grid,
+            ticket["ticket_no"],
+            ticket["username"]
+        )
         # Публикуем билет в общем чате
         while True:
             try:
