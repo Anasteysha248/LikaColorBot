@@ -275,18 +275,26 @@ async def newgame(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         game_id = cursor.lastrowid
 
-    context.user_data["waiting_for_list"] = True
+    context.user_data["waiting_for_list"] = False
     context.user_data["game_id"] = game_id
 
-    await update.effective_message.reply_text(
-        f"🎱 Создана игра №{game_id}.\n\n"
-        "Отправь список оплативших, по одному на строку:\n\n"
-        "@anna 3\n"
-        "@maria 2\n"
-        "@elena 1\n\n"
-        "Число после ника — количество билетов."
+    await context.bot.send_message(
+        chat_id=GROUP_CHAT_ID,
+        message_thread_id=TOPIC_ID,
+        text=(
+            f"🎱 ОТКРЫТА РЕГИСТРАЦИЯ НА ИГРУ №{game_id}!\n\n"
+            "Чтобы получить один билет, отправь в эту тему сообщение:\n"
+            "+\n\n"
+            "Каждый дополнительный плюс — ещё один билет.\n"
+            "Например, +++ — это 3 билета.\n\n"
+            "Регистрация будет открыта до команды ведущей /confirmlist."
+        )
     )
 
+    await update.effective_message.reply_text(
+        f"✅ Игра №{game_id} создана.\n"
+        "Объявление о регистрации опубликовано в чате лото."
+    )
 async def finishgame(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update):
         await update.effective_message.reply_text(
@@ -326,6 +334,54 @@ async def finishgame(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def receive_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message = update.effective_message
+
+    # Регистрация участников по плюсам
+    if (
+        message
+        and message.chat_id == GROUP_CHAT_ID
+        and message.message_thread_id == TOPIC_ID
+        and message.text
+        and message.text.strip()
+        and set(message.text.strip()) == {"+"}
+    ):
+        plus_count = message.text.strip().count("+")
+        user = update.effective_user
+
+        game = current_game()
+
+        if not game or game["status"] != "draft":
+            await message.reply_text("🔒 Регистрация сейчас закрыта.")
+            return
+
+        if not user.username:
+            await message.reply_text(
+                "Чтобы получить билет, сначала установи имя пользователя (@ник) в Telegram."
+            )
+            return
+
+        username = "@" + user.username.lower()
+
+        with sqlite3.connect(DB_NAME) as conn:
+            conn.execute(
+                """
+                INSERT INTO participants (game_id, username, ticket_count)
+                VALUES (?, ?, ?)
+                ON CONFLICT(game_id, username)
+                DO UPDATE SET ticket_count = ticket_count + excluded.ticket_count
+                """,
+                (game["id"], username, plus_count),
+            )
+
+        participants = get_participants(game["id"])
+        total = participants.get(username, 0)
+
+        await message.reply_text(
+            f"✅ {username}, добавлено билетов: {plus_count}.\n"
+            f"Всего у тебя билетов: {total}."
+        )
+        return
+
     if not is_admin(update):
         return
 
