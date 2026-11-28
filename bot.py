@@ -1300,7 +1300,7 @@ async def checknumbers(
             SELECT number
             FROM drawn_numbers
             WHERE game_id = ?
-            ORDER BY draw_order
+            ORDER BY number
             """,
             (game_id,)
         ).fetchall()
