@@ -555,11 +555,27 @@ async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
         mode = "не установлен"
         active = "не запущена"
 
+    # Формируем список участников
+    participant_list = ""
+
+    sorted_participants = sorted(
+        participants.items(),
+        key=lambda item: item[0]
+    )
+
+    for number, (username, ticket_count) in enumerate(sorted_participants, start=1):
+        participant_list += f"{number}. {username} — {ticket_count} бил.\n"
+
+    if not participant_list:
+        participant_list = "Пока никто не зарегистрировался.\n"
+
     await update.effective_message.reply_text(
-        f"Игра №{game_id}\n"
-        f"Статус: {game['status']}\n"
-        f"Участников: {len(participants)}\n"
-        f"Билетов: {sum(participants.values())}\n"
+        f"🎱 Игра №{game_id}\n"
+        f"Статус: {game['status']}\n\n"
+        f"📋 СПИСОК УЧАСТНИКОВ:\n"
+        f"{participant_list}\n"
+        f"👥 Всего участников: {len(participants)}\n"
+        f"🎟 Всего билетов: {sum(participants.values())}\n\n"
         f"Выпало чисел: {drawn_count} из 90\n"
         f"Выдача: {active}\n"
         f"Режим: {mode}"
