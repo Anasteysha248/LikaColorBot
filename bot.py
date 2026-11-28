@@ -3,6 +3,8 @@ import asyncio
 import sqlite3
 import random
 import json
+from io import BytesIO
+from PIL import Image, ImageDraw, ImageFont
 from dotenv import load_dotenv
 from telegram import Update
 from telegram.error import RetryAfter
@@ -687,6 +689,183 @@ async def generatetickets(
         f"и сохранены в loto.db.\n"
         f"Список участников не изменён."
     )
+
+def create_ticket_image(grid, ticket_no, username):
+    width, height = 1200, 1600
+
+    image = Image.new(
+        "RGB",
+        (width, height),
+        "#eaf5ff"
+    )
+
+    draw = ImageDraw.Draw(image)
+
+    # Шрифты
+    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    bold_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+    try:
+        title_font = ImageFont.truetype(bold_path, 76)
+        subtitle_font = ImageFont.truetype(font_path, 38)
+        number_font = ImageFont.truetype(bold_path, 54)
+        small_font = ImageFont.truetype(font_path, 30)
+    except OSError:
+        title_font = ImageFont.load_default()
+        subtitle_font = ImageFont.load_default()
+        number_font = ImageFont.load_default()
+        small_font = ImageFont.load_default()
+
+    # Фон и декоративная рамка
+    draw.rounded_rectangle(
+        (35, 35, 1165, 1565),
+        radius=55,
+        fill="#f8fcff",
+        outline="#a9c9e5",
+        width=12
+    )
+
+    draw.rounded_rectangle(
+        (65, 65, 1135, 1535),
+        radius=45,
+        outline="#d1e2f1",
+        width=4
+    )
+
+    # Снежинки
+    snowflakes = [
+        (120, 180), (1050, 170),
+        (150, 1400), (1050, 1400),
+        (250, 350), (950, 350),
+        (180, 1100), (1020, 1100)
+    ]
+
+    for x, y in snowflakes:
+        draw.text(
+            (x, y),
+            "❄",
+            font=title_font,
+            fill="#c5dced"
+        )
+
+    # Заголовок
+    draw.text(
+        (600, 150),
+        "ЗИМНЯЯ СКАЗКА",
+        font=title_font,
+        fill="#315b83",
+        anchor="mm"
+    )
+
+    draw.text(
+        (600, 255),
+        "НОВОГОДНЕЕ ЛОТО",
+        font=subtitle_font,
+        fill="#7799b7",
+        anchor="mm"
+    )
+
+    # Номер билета
+    draw.rounded_rectangle(
+        (270, 335, 930, 455),
+        radius=35,
+        fill="#dcecf8",
+        outline="#a9c9e5",
+        width=4
+    )
+
+    draw.text(
+        (600, 395),
+        f"БИЛЕТ № {ticket_no}",
+        font=subtitle_font,
+        fill="#315b83",
+        anchor="mm"
+    )
+
+    # Владелец
+    draw.text(
+        (600, 510),
+        f"Владелец: {username}",
+        font=small_font,
+        fill="#587895",
+        anchor="mm"
+    )
+
+    # Таблица билета
+    left = 130
+    top = 610
+    cell_width = 104
+    cell_height = 130
+
+    for row_index, row in enumerate(grid):
+        for col_index, number in enumerate(row):
+
+            x1 = left + col_index * cell_width
+            y1 = top + row_index * cell_height
+            x2 = x1 + cell_width - 8
+            y2 = y1 + cell_height - 8
+
+            if number is not None:
+                fill = "#dcecf8"
+                text_color = "#244b70"
+                outline = "#9bbbd5"
+            else:
+                fill = "#f1f7fc"
+                text_color = "#c5d5e2"
+                outline = "#dce8f1"
+
+            draw.rounded_rectangle(
+                (x1, y1, x2, y2),
+                radius=15,
+                fill=fill,
+                outline=outline,
+                width=3
+            )
+
+            if number is not None:
+                draw.text(
+                    (
+                        (x1 + x2) // 2,
+                        (y1 + y2) // 2
+                    ),
+                    str(number),
+                    font=number_font,
+                    fill=text_color,
+                    anchor="mm"
+                )
+
+    # Нижняя надпись
+    draw.text(
+        (600, 1115),
+        "ПУСТЬ ПОВЕЗЁТ!",
+        font=title_font,
+        fill="#315b83",
+        anchor="mm"
+    )
+
+    draw.text(
+        (600, 1220),
+        "Счастья, удачи и волшебства!",
+        font=subtitle_font,
+        fill="#7799b7",
+        anchor="mm"
+    )
+
+    draw.text(
+        (600, 1430),
+        "❄  С НОВЫМ ГОДОМ!  ❄",
+        font=subtitle_font,
+        fill="#587895",
+        anchor="mm"
+    )
+
+    # Сохраняем изображение в памяти
+    photo = BytesIO()
+    image.save(photo, format="PNG")
+    photo.seek(0)
+
+    return photo
+
 async def publishtickets(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE
