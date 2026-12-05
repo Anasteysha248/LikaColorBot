@@ -1144,16 +1144,16 @@ async def draw_next(context):
     messages_count = len(activity)
 
     # Выбираем задержку в зависимости от активности
-    if messages_count <= 10:
+    if messages_count <= 2:
         delay = 20 if mode == "single" else 60
-    elif messages_count <= 30:
-        delay = 60
-    elif messages_count <= 60:
-        delay = 90
-    elif messages_count <= 100:
+    elif messages_count <= 4:
         delay = 120
-    else:
+    elif messages_count <= 6:
         delay = 180
+    elif messages_count <= 10:
+        delay = 240
+    else:
+        delay = 300
 
     print(
         f"Активность чата: {messages_count} сообщений. "
