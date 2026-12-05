@@ -1133,8 +1133,11 @@ async def draw_next(context):
 
     # Определяем активность чата за последнюю минуту
     activity = context.application.bot_data.get(
-        "chat_activity", []
+        "chat_activity"
     )
+
+    if activity is None:
+        activity = deque()
 
     now = time.monotonic()
 
