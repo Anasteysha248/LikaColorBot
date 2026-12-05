@@ -1671,6 +1671,11 @@ def main():
     app.add_handler(CommandHandler("generatetickets", generatetickets))
 
     app.add_handler(
+    MessageHandler(filters.ALL, track_chat_activity),
+    group=-1
+    )
+    
+    app.add_handler(
         MessageHandler(
             filters.TEXT & ~filters.COMMAND,
             receive_list
