@@ -1160,7 +1160,7 @@ async def draw_next(context):
 
     print(
         f"Активность чата: {messages_count} сообщений. "
-        fСледующая выдача через {delay} секунд."
+        f"Следующая выдача через {delay} секунд."
     )
 
     jobs = context.job_queue.get_jobs_by_name(
