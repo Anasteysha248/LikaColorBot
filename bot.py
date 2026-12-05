@@ -1597,6 +1597,39 @@ async def restore_draw_jobs(app):
             name=f"draw_{game_id}"
         )
 
+async def track_chat_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message = update.effective_message
+    chat = update.effective_chat
+    user = update.effective_user
+
+    if not message or not chat:
+        return
+
+    # Считаем сообщения только в нашей игровой группе
+    if chat.id != GROUP_CHAT_ID:
+        return
+
+    # Считаем сообщения только в нужной ветке
+    if message.message_thread_id != TOPIC_ID:
+        return
+
+    # Не учитываем сообщения других ботов
+    if user and user.is_bot:
+        return
+
+    now = time.monotonic()
+
+    activity = context.application.bot_data.setdefault(
+        "chat_activity", deque()
+    )
+
+    # Запоминаем время нового сообщения
+    activity.append(now)
+
+    # Удаляем сообщения старше одной минуты
+    while activity and now - activity[0] > 60:
+        activity.popleft()
+
 def main():
     if not TOKEN:
         raise RuntimeError("Не найден BOT_TOKEN в .env")
