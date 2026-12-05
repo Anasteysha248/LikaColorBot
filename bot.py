@@ -3,6 +3,8 @@ import asyncio
 import sqlite3
 import random
 import json
+import time
+from collections import deque
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 from dotenv import load_dotenv
