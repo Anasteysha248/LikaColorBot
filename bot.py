@@ -3,8 +3,6 @@ import asyncio
 import sqlite3
 import random
 import json
-import time
-from collections import deque
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 from dotenv import load_dotenv
@@ -848,7 +846,7 @@ async def publishtickets(
         rows = []
         for row in grid:
             cells = [
-                f"{number:2d}" if number is not None else " ·"
+                f"{number:2d}" if number is not None else " •"
                 for number in row
             ]
             rows.append(" ".join(cells))
@@ -1037,7 +1035,7 @@ async def publish_draw_numbers(context, game_id, quantity):
             chat_id=GROUP_CHAT_ID,
             text=(
                 f"🎱 Числа игры №{game_id}:\n\n"
-                + " · ".join(map(str, numbers))
+                + " • ".join(map(str, numbers))
             ),
             **send_options
         )
@@ -1131,37 +1129,8 @@ async def draw_next(context):
 
     mode = row[0]
 
-    # Определяем активность чата за последнюю минуту
-    activity = context.application.bot_data.get(
-        "chat_activity"
-    )
-
-    if activity is None:
-        activity = deque()
-
-    now = time.monotonic()
-
-    while activity and now - activity[0] > 60:
-        activity.popleft()
-
-    messages_count = len(activity)
-
-    # Выбираем задержку в зависимости от активности
-    if messages_count <= 2:
-        delay = 20 if mode == "single" else 60
-    elif messages_count <= 4:
-        delay = 120
-    elif messages_count <= 6:
-        delay = 180
-    elif messages_count <= 10:
-        delay = 240
-    else:
-        delay = 300
-
-    print(
-        f"Активность чата: {messages_count} сообщений. "
-        f"Следующая выдача через {delay} секунд."
-    )
+    # Интервал между партиями
+    delay = 20 if mode == "single" else 60
 
     jobs = context.job_queue.get_jobs_by_name(
         f"draw_{game_id}"
@@ -1626,39 +1595,6 @@ async def restore_draw_jobs(app):
             name=f"draw_{game_id}"
         )
 
-async def track_chat_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    message = update.effective_message
-    chat = update.effective_chat
-    user = update.effective_user
-
-    if not message or not chat:
-        return
-
-    # Считаем сообщения только в нашей игровой группе
-    if chat.id != GROUP_CHAT_ID:
-        return
-
-    # Считаем сообщения только в нужной ветке
-    if message.message_thread_id != TOPIC_ID:
-        return
-
-    # Не учитываем сообщения других ботов
-    if user and user.is_bot:
-        return
-
-    now = time.monotonic()
-
-    activity = context.application.bot_data.setdefault(
-        "chat_activity", deque()
-    )
-
-    # Запоминаем время нового сообщения
-    activity.append(now)
-
-    # Удаляем сообщения старше одной минуты
-    while activity and now - activity[0] > 60:
-        activity.popleft()
-
 def main():
     if not TOKEN:
         raise RuntimeError("Не найден BOT_TOKEN в .env")
@@ -1699,11 +1635,6 @@ def main():
     app.add_handler(CommandHandler("publishtickets", publishtickets))
     app.add_handler(CommandHandler("generatetickets", generatetickets))
 
-    app.add_handler(
-        MessageHandler(filters.ALL, track_chat_activity),
-        group=-1
-    )
-    
     app.add_handler(
         MessageHandler(
             filters.TEXT & ~filters.COMMAND,
