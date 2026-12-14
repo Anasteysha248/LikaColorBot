@@ -20,8 +20,8 @@ load_dotenv()
 
 TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
-GROUP_CHAT_ID = -1005778955370
-TOPIC_ID = 2
+GROUP_CHAT_ID = -1002405443100
+TOPIC_ID = 512577
 DB_NAME = "loto.db"
 
 
