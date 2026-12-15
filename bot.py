@@ -1156,6 +1156,13 @@ async def publish_draw_numbers(context, game_id, quantity):
     with sqlite3.connect(DB_NAME) as conn:
         conn.row_factory = sqlite3.Row
 
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS special_draw_permission (
+                game_id INTEGER PRIMARY KEY,
+                approved INTEGER DEFAULT 0
+            )
+        """)
+
         drawn = conn.execute(
             """
             SELECT number
@@ -1166,8 +1173,8 @@ async def publish_draw_numbers(context, game_id, quantity):
         ).fetchall()
 
         already_drawn = {row["number"] for row in drawn}
+        drawn_count = len(already_drawn)
 
-        # Проверяем, есть ли специальная последовательность
         special = conn.execute(
             """
             SELECT numbers_json
@@ -1177,29 +1184,67 @@ async def publish_draw_numbers(context, game_id, quantity):
             (game_id,)
         ).fetchone()
 
+        permission = conn.execute(
+            """
+            SELECT approved
+            FROM special_draw_permission
+            WHERE game_id = ?
+            """,
+            (game_id,)
+        ).fetchone()
+
+        approved = bool(permission and permission["approved"])
+
         if special:
             special_numbers = json.loads(special["numbers_json"])
-
-            # Берём ещё не выпавшие числа специального билета
-            priority_numbers = [
-                number
-                for number in special_numbers
-                if number not in already_drawn
-            ]
         else:
-            priority_numbers = []
+            special_numbers = []
 
-        # Если специальных чисел не осталось,
-        # продолжаем обычную случайную выдачу
-        available = [
-            number for number in range(1, 91)
+        special_set = set(special_numbers)
+        already_drawn_special = len(
+            already_drawn.intersection(special_set)
+        )
+
+        # Сколько специальных чисел уже должно быть выпущено
+        if drawn_count < 10:
+            target_special = 3
+        elif drawn_count < 20:
+            target_special = 6
+        elif drawn_count < 30:
+            target_special = 9
+        elif drawn_count < 35:
+            target_special = 11
+        elif drawn_count < 40:
+            target_special = 13
+        else:
+            target_special = 15 if approved else 13
+
+        # Последние два числа разрешены только после команды
+        # от AnastasiyaSemi
+        special_to_release = max(
+            0,
+            target_special - already_drawn_special
+        )
+
+        needed = min(quantity, 90 - drawn_count)
+
+        priority_numbers = [
+            number
+            for number in special_numbers
             if number not in already_drawn
-            and number not in priority_numbers
+        ][:special_to_release]
+
+        priority_numbers = priority_numbers[:needed]
+
+        # Остальные специальные числа не выдаём случайно
+        available = [
+            number
+            for number in range(1, 91)
+            if number not in already_drawn
+            and number not in special_set
         ]
 
-        needed = min(quantity, 90 - len(already_drawn))
-
-        numbers = priority_numbers[:needed]
+        numbers = list(priority_numbers)
 
         remaining = needed - len(numbers)
 
@@ -1207,6 +1252,10 @@ async def publish_draw_numbers(context, game_id, quantity):
             numbers.extend(
                 random.sample(available, remaining)
             )
+
+        # Перемешиваем, чтобы специальные числа
+        # не шли подряд в сообщении
+        random.shuffle(numbers)
 
         next_order = conn.execute(
             """
@@ -1259,8 +1308,6 @@ async def publish_draw_numbers(context, game_id, quantity):
             text=f"🏁 Выдача чисел в игре №{game_id} завершена.",
             **send_options
         )
-
-
 async def draw_next(context):
     game_id = context.job.data
 
@@ -1468,15 +1515,12 @@ async def handle_game_message(
 ):
     message = update.effective_message
     chat = update.effective_chat
+    user = update.effective_user
 
     if not message or not message.text or not chat:
         return
 
     if chat.id != GROUP_CHAT_ID:
-        print(
-            f"ИГРА: сообщение из чужого чата "
-            f"{chat.id}, ожидался {GROUP_CHAT_ID}"
-        )
         return
 
     print(
@@ -1498,7 +1542,20 @@ async def handle_game_message(
 
     game_id = game["id"]
 
+    # Проверяем автора команды
+    is_special_user = (
+        user is not None
+        and (user.username or "").lower() == "anastasiyasemi"
+    )
+
     with sqlite3.connect(DB_NAME) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS special_draw_permission (
+                game_id INTEGER PRIMARY KEY,
+                approved INTEGER DEFAULT 0
+            )
+        """)
+
         state = conn.execute(
             """
             SELECT mode, active, paused_until
@@ -1508,41 +1565,56 @@ async def handle_game_message(
             (game_id,)
         ).fetchone()
 
-        if (
-            not state
-            or not state[1]
-            or state[2]
-            or state[0] == "single"
-        ):
+        if not state or not state[1] or state[2]:
             return
 
-        conn.execute(
-            """
-            UPDATE draw_state
-            SET mode = 'single'
-            WHERE game_id = ?
-            """,
-            (game_id,)
+        # Только AnastasiyaSemi разрешает
+        # выпуск оставшихся двух специальных чисел
+        if is_special_user:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO special_draw_permission
+                (game_id, approved)
+                VALUES (?, 1)
+                """,
+                (game_id,)
+            )
+
+        # Любой участник может включить одиночную выдачу
+        if state[0] != "single":
+            conn.execute(
+                """
+                UPDATE draw_state
+                SET mode = 'single'
+                WHERE game_id = ?
+                """,
+                (game_id,)
+            )
+            switch_mode = True
+        else:
+            switch_mode = False
+
+    # Перезапускаем таймер только при первом переходе
+    # на выдачу по одному числу
+    if switch_mode:
+        jobs = context.job_queue.get_jobs_by_name(
+            f"draw_{game_id}"
         )
 
-    jobs = context.job_queue.get_jobs_by_name(
-        f"draw_{game_id}"
-    )
+        for job in jobs:
+            job.schedule_removal()
 
-    for job in jobs:
-        job.schedule_removal()
-
-    context.job_queue.run_once(
-        draw_next,
-        when=20,
-        data=game_id,
-        name=f"draw_{game_id}"
-    )
-    await message.reply_text(
-        "🔔 Игроку осталось 3 числа! "
-        "Переходим на выдачу по одному числу "
-        "каждые 20 секунд для всех участников."
-    )
+        context.job_queue.run_once(
+            draw_next,
+            when=20,
+            data=game_id,
+            name=f"draw_{game_id}"
+        )
+        await message.reply_text(
+            "🔔 Игроку осталось 3 числа! "
+            "Переходим на выдачу по одному числу "
+            "каждые 20 секунд для всех участников."
+        )
 
 async def check_bingo(
     update: Update,
